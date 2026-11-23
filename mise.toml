@@ -130,6 +130,15 @@ key = "disableHotPlug"
 host = "current"
 value = true
 
+# Disable Cmd-H (Hide) in Chrome by moving the menu item to Ctrl-Opt-Shift-Cmd-F19,
+# which can't be typed by accident. Keyed by the exact menu title; Chrome reads
+# it at launch.
+[[bootstrap.macos.defaults_entries]]
+domain = "com.google.Chrome"
+key = "NSUserKeyEquivalents"
+path = ["Hide Google Chrome"]
+value = "@~^$"
+
 # When a cask's app is already installed by hand, take it over instead of
 # replacing it, so it keeps its macOS privacy permissions and isn't downgraded.
 # A cask can opt out with `adopt = false`.
