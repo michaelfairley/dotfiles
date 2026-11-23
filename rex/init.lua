@@ -3,9 +3,8 @@ rex.bind("cmd+k", "com.superlogical.terminal.clear")
 -- The session picker that Rex binds to Cmd+K by default.
 rex.bind("cmd+shift+k", "session.switch")
 
--- A new session that asks for a name, then runs `claude -w NAME` there and
--- names the session NAME. The asking happens in the new session's shell
--- (`claude-session` in .shrc), since Rex has no text prompt for actions.
+-- A new session that asks for a name in the command palette, then runs
+-- `claude -w NAME` there and names the session NAME.
 local claude_session_fallback_dir = os.getenv("HOME") .. "/p/dekudeals"
 
 -- The working directory of the focused pane's foreground program (or its
@@ -36,19 +35,50 @@ local function git_root(dir)
   return common:match("^(.+)/%.git$") or toplevel
 end
 
+-- s as a worktree name: lowercase, apostrophes dropped, each run of other
+-- characters that aren't ASCII letters or digits turned into one hyphen, and
+-- none at either end. "Don't break Login!" becomes "dont-break-login".
+-- claude -w rejects names with spaces, and the result is also safe to type
+-- unquoted at a shell prompt.
+local function kebab(s)
+  return (s:lower():gsub("'", ""):gsub("\226\128\153", ""):gsub("[^%w]+", "-")
+    :gsub("^%-+", ""):gsub("%-+$", ""))
+end
+
 rex.action{
   name  = "claude_worktree_session",
   title = "New Claude Worktree Session",
   description = "Open a session at the git root (the main repo's, from a worktree) of the focused pane's directory and run claude -w with a name you type.",
   keywords = "claude worktree session",
+  args  = { name = "string?" },
   run   = function(ctx, args)
     local dir = git_root(focused_dir(ctx) or claude_session_fallback_dir)
+    local name = args.name
+    if name == nil then
+      local why
+      name, why = rex.ui.input{
+        title       = "Name",
+        placeholder = "e.g. fix-login",
+        confirm     = "Start Claude in " .. dir,
+      }
+      if name == nil then
+        if why ~= "cancelled" then
+          rex.log("warn", "claude_worktree_session: no name (" .. why .. ")")
+        end
+        return
+      end
+    end
+    name = kebab(name)
+    if name == "" then return end
     local s, err = rex.call("session.create", {
-      label = "claude",
+      label = name,
       initial_windows = { {
         layout = rex.layout.block{
           flavor  = "com.superlogical.terminal.shell",
-          options = { cwd = dir, initial_input = "claude-session\n" },
+          options = {
+            cwd = dir,
+            initial_input = "claude -w " .. name .. "\n",
+          },
         },
       } },
     })
