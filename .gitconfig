@@ -15,6 +15,7 @@
 	cam = commit -a -m
 	co = checkout
 	p = push
+	pom = pull origin main
 	d = diff
 	ds = diff --staged
 	t = status
