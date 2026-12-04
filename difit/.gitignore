@@ -1,0 +1,2 @@
+# difit saves via config.json.<pid>.tmp, then renames it.
+*.tmp

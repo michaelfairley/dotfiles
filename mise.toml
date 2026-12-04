@@ -47,6 +47,7 @@ post-packages = "brew list --cask steamcmd >/dev/null 2>&1 || brew install --cas
 "~/.config/zed/settings.json" = { source = "zed/settings.json" }
 "~/.config/zed/tasks.json" = { source = "zed/tasks.json" }
 "~/.claude/CLAUDE.md" = { source = "claude/CLAUDE.md" }
+"~/.difit" = { source = "difit" } # a directory: difit saves config.json by rename, which would replace a linked file
 
 # ~/.zshrc, ~/.bashrc, and ~/.gitconfig stay machine-local so installers (and
 # `git config --global`) can append to them. mise only owns a block in each that

@@ -26,7 +26,7 @@ the other Mac.
 
 | Kind | Examples | Mechanism | To change it |
 |---|---|---|---|
-| Linked files | `.emacs`, `.emacs.d`, `.gitignore`, `.inputrc`, `.psqlrc`, `bundle/config`, `ghostty/config`, `rex/init.lua`, `zed/*.json`, `claude/CLAUDE.md` | `[dotfiles]` entry, symlink into `~` | Edit the file in the repo (or in the app; it's the same file) |
+| Linked files | `.emacs`, `.emacs.d`, `.gitignore`, `.inputrc`, `.psqlrc`, `bundle/config`, `ghostty/config`, `rex/init.lua`, `zed/*.json`, `claude/CLAUDE.md`, `difit/` | `[dotfiles]` entry, symlink into `~` | Edit the file in the repo (or in the app; it's the same file) |
 | Shell and git config | `.zshrc`, `.bashrc`, `.shrc`, `.gitconfig` | Not linked. `~/.zshrc`, `~/.bashrc` and `~/.gitconfig` are machine-local files; mise owns only a marked `mise:dotfiles` block at the top of each (from `snippets/zshrc` etc.) that loads the repo version | Edit the repo file |
 | Merged app settings | Claude Code, Codex, Gemini | `merge` entries: mise owns only the keys in `snippets/*-settings*.json` / `snippets/codex-config*.toml`; the app owns the rest of the file | Edit the snippet, not the app |
 | Packages | `[bootstrap.packages]` | `brew:`, `brew-cask:`, `mas:` entries | `mise bootstrap packages use brew:foo` from this directory |
@@ -192,6 +192,10 @@ If files already exist where links should go, bootstrap refuses them: check
 - **Type matters for macOS defaults.** An integer doesn't match a stored real
   (e.g. the Dock stores `tilesize` as a real, so it's declared as `56.0` in the
   raw section).
+- **difit's settings dialog writes into the repo.** `~/.difit` is a linked
+  directory (difit saves `config.json` by writing a temp file and renaming it,
+  which would replace a linked file), so changing a setting in the UI, even the
+  sidebar width, shows up as a diff in `difit/config.json`.
 - **Some apps replace symlinks when they save.** If `mise dot status` says a
   target "is not a symlink" (Zed is the likely one), move the change into the
   repo copy and run `mise dot apply --force <target>`.
