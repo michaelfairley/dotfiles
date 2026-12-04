@@ -2,6 +2,7 @@
 
 alias g="git"
 alias be="bundle exec"
+alias dfi="difit . --include-untracked"
 
 export EDITOR="emacs -nw"
 export npm_config_prefix=~/.node_modules

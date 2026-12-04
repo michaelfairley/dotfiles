@@ -30,6 +30,7 @@ the other Mac.
 | Shell and git config | `.zshrc`, `.bashrc`, `.shrc`, `.gitconfig` | Not linked. `~/.zshrc`, `~/.bashrc` and `~/.gitconfig` are machine-local files; mise owns only a marked `mise:dotfiles` block at the top of each (from `snippets/zshrc` etc.) that loads the repo version | Edit the repo file |
 | Merged app settings | Claude Code, Codex, Gemini | `merge` entries: mise owns only the keys in `snippets/*-settings*.json` / `snippets/codex-config*.toml`; the app owns the rest of the file | Edit the snippet, not the app |
 | Packages | `[bootstrap.packages]` | `brew:`, `brew-cask:`, `mas:` entries | `mise bootstrap packages use brew:foo` from this directory |
+| Global mise tools | `npm:difit` | `merge` entry into `~/.config/mise/config.toml` from `snippets/mise-config.toml`; bootstrap's tools step installs them | Edit the snippet |
 | macOS settings | `[bootstrap.macos.*]` | Named keys plus raw `[bootstrap.macos.defaults."<domain>"]` | Edit `mise.toml` |
 | mise activation | `[bootstrap.mise_shell_activate]` | mise writes `mise:activate` blocks into `~/.zprofile` (shims) and `~/.zshrc` | Edit `mise.toml` |
 
@@ -91,6 +92,14 @@ A cask mise can't install (`steamcmd`, whose preflight step it doesn't support)
 can't be declared there, because `plan` and `status` abort on a Mac without it.
 Install it with Homebrew from the `post-packages` hook in `mise.toml` instead;
 mise leaves Homebrew-installed casks alone.
+
+**Add a CLI that isn't in Homebrew** (an npm, cargo, pipx… package). Add it to
+`snippets/mise-config.toml` (e.g. `"npm:difit" = "latest"`), which is merged
+into the global `~/.config/mise/config.toml`, so it's on PATH everywhere, not
+just in this repo. `mise bootstrap` installs it. Don't put it in this repo's
+`mise.toml` `[tools]`; those only apply inside this directory. `node` comes
+from `snippets/mise-config-defaults.toml` (a default, so `mise use -g node@…`
+can change it) because `npm:` tools need it.
 
 **Add a macOS setting.** Change it in System Settings and compare
 `defaults read <domain>` before and after (or run `defaults export <domain> -`

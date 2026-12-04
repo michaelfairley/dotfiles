@@ -64,6 +64,11 @@ post-packages = "brew list --cask steamcmd >/dev/null 2>&1 || brew install --cas
 "~/.codex/config.toml/defaults" = { source = "snippets/codex-config-defaults.toml", merge = "missing" }
 "~/.gemini/settings.json/dotfiles" = { source = "snippets/gemini-settings.json", merge = true }
 
+# Global mise tools (CLIs available everywhere). The bootstrap tools step installs
+# them. npm: tools need node, so node is a default that `mise use -g` may change.
+"~/.config/mise/config.toml/dotfiles" = { source = "snippets/mise-config.toml", merge = true }
+"~/.config/mise/config.toml/defaults" = { source = "snippets/mise-config-defaults.toml", merge = "missing" }
+
 # Shims in ~/.zprofile, full activation in ~/.zshrc. bash activates from .bashrc,
 # guarded, since non-login bash doesn't have Homebrew on PATH.
 [bootstrap.mise_shell_activate]
