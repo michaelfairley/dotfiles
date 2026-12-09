@@ -90,16 +90,24 @@ rex.action{
       -- failed (after a refresh, it waited a few seconds and gave up).
       -- client.perform goes through the server and reports failure, so
       -- retry briefly in case the app hasn't heard about the session yet.
+      -- rex.sleep doesn't exist in config actions; running sleep(1) waits
+      -- without holding up the server.
       local err
-      for _ = 1, 10 do
+      for try = 1, 10 do
         local r
         r, err = rex.call("client.perform", {
           client_id = ctx.client_id,
           action    = "session.select",
           args      = { session_id = s.session_id },
         })
-        if r ~= nil then err = nil; break end
-        rex.sleep(0.3)
+        if r ~= nil then
+          if try > 1 then
+            rex.log("info", "claude_worktree_session: selected on try " .. try)
+          end
+          err = nil
+          break
+        end
+        rex.exec({ "sleep", "0.3" }, { timeout = 2 })
       end
       if err ~= nil then
         rex.log("warn", "claude_worktree_session: selecting " .. s.session_id
