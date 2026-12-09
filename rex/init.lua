@@ -84,11 +84,27 @@ rex.action{
     })
     if err ~= nil then error(err, 0) end
     if ctx.client_id ~= nil then
-      -- Over a remote connection the app may not have heard about the new
-      -- session yet, and session.select fails with "not found on this
-      -- server". Refreshing first makes it fetch the session list.
-      rex.client.queue("session.refresh")
-      rex.client.queue("session.select", { session_id = s.session_id })
+      -- Switch the app to the new session with client.perform, not
+      -- rex.client.queue: queued actions run in the app only after run
+      -- returns, and over a remote connection the app's session.select then
+      -- failed (after a refresh, it waited a few seconds and gave up).
+      -- client.perform goes through the server and reports failure, so
+      -- retry briefly in case the app hasn't heard about the session yet.
+      local err
+      for _ = 1, 10 do
+        local r
+        r, err = rex.call("client.perform", {
+          client_id = ctx.client_id,
+          action    = "session.select",
+          args      = { session_id = s.session_id },
+        })
+        if r ~= nil then err = nil; break end
+        rex.sleep(0.3)
+      end
+      if err ~= nil then
+        rex.log("warn", "claude_worktree_session: selecting " .. s.session_id
+          .. " failed: " .. tostring(err))
+      end
     end
     return { session_id = s.session_id, cwd = dir }
   end,
