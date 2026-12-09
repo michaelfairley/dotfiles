@@ -26,11 +26,25 @@ end
 -- .claude/worktrees/), this is the main repository's root: the common git dir
 -- is the main repo's .git. A submodule's common dir is under its
 -- superproject's .git/modules/, so that case falls back to --show-toplevel.
+--
+-- A key-bound action runs on the app's own server, so rex.exec runs git on
+-- this Mac even when the focused session is on another one; that only works
+-- because both Macs keep repos at the same paths. rex.exec.session (Rex
+-- Server 1.0.2+) runs it on the session's own host instead, so use it when
+-- it exists. Its output is what a terminal shows, so lines may end in \r\n.
 local function git_root(dir)
-  local r = rex.exec({ "git", "rev-parse", "--path-format=absolute",
-    "--git-common-dir", "--show-toplevel" }, { cwd = dir, timeout = 5 })
-  if r == nil or not r.ok then return dir end
-  local common, toplevel = r.stdout:match("^([^\n]+)\n([^\n]+)")
+  local argv = { "git", "rev-parse", "--path-format=absolute",
+    "--git-common-dir", "--show-toplevel" }
+  local out
+  if type(rex.exec) == "table" and rex.exec.session ~= nil then
+    local r = rex.exec.session(argv, { cwd = dir, timeout = 5 })
+    out = r and r.ok and r.output:gsub("\r", "")
+  else
+    local r = rex.exec(argv, { cwd = dir, timeout = 5 })
+    out = r and r.ok and r.stdout
+  end
+  if not out then return dir end
+  local common, toplevel = out:match("([^\n]+)\n([^\n]+)")
   if common == nil then return dir end
   return common:match("^(.+)/%.git$") or toplevel
 end
@@ -84,34 +98,34 @@ rex.action{
     })
     if err ~= nil then error(err, 0) end
     if ctx.client_id ~= nil then
-      -- Switch the app to the new session with client.perform, not
-      -- rex.client.queue: queued actions run in the app only after run
-      -- returns, and over a remote connection the app's session.select then
-      -- failed (after a refresh, it waited a few seconds and gave up).
-      -- client.perform goes through the server and reports failure, so
-      -- retry briefly in case the app hasn't heard about the session yet.
-      -- rex.sleep doesn't exist in config actions; running sleep(1) waits
-      -- without holding up the server.
-      local err
-      for try = 1, 10 do
-        local r
-        r, err = rex.call("client.perform", {
-          client_id = ctx.client_id,
-          action    = "session.select",
-          args      = { session_id = s.session_id },
-        })
-        if r ~= nil then
-          if try > 1 then
-            rex.log("info", "claude_worktree_session: selected on try " .. try)
+      -- Switch the app to the new session. session.select only finds
+      -- sessions on the app's home server, so it fails ("not found on this
+      -- server") when the focused session is on another host (a known Rex
+      -- bug). Instead, place the new session right after the focused one
+      -- and go to the next session, which works on any host.
+      local list = rex.call("session.list")
+      local sessions = (list and list.sessions) or {}
+      for i, sess in ipairs(sessions) do
+        if sess.session_id == ctx.session_id then
+          local next_sess = sessions[i + 1]
+          if next_sess ~= nil and next_sess.session_id == s.session_id then
+            next_sess = sessions[i + 2]
           end
-          err = nil
+          -- session.move needs the connection attached to the session.
+          local _, merr = rex.call("session.attach", { session_id = s.session_id })
+          if merr == nil then
+            _, merr = rex.call("session.move", {
+              session_id        = s.session_id,
+              before_session_id = next_sess and next_sess.session_id,
+            })
+          end
+          if merr ~= nil then
+            rex.log("warn", "claude_worktree_session: moving the session: " .. tostring(merr))
+            break
+          end
+          rex.client.queue("session.next")
           break
         end
-        rex.exec({ "sleep", "0.3" }, { timeout = 2 })
-      end
-      if err ~= nil then
-        rex.log("warn", "claude_worktree_session: selecting " .. s.session_id
-          .. " failed: " .. tostring(err))
       end
     end
     return { session_id = s.session_id, cwd = dir }
